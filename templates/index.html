@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Engine Dashboard</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border: 1px solid #334155;
+        }
+
+        h2 {
+            margin-bottom: 18px;
+            color: #7dd3fc;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 7px;
+            background: #0f172a;
+            color: white;
+            border: 1px solid #475569;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-box {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+        }
+
+        .stat-box h3 {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .stat-box p {
+            font-size: 25px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+
+        th {
+            color: #7dd3fc;
+            background: #0f172a;
+        }
+
+        .committed {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        .aborted {
+            color: #f87171;
+            font-weight: bold;
+        }
+
+        .empty {
+            color: #94a3b8;
+            padding: 10px 0;
+        }
+
+        .footer {
+            text-align: center;
+            color: #64748b;
+            margin-top: 30px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            th, td {
+                padding: 10px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Transaction Engine Dashboard</h1>
+    <p class="subtitle">
+        Database Transaction Simulation & Isolation Analysis
+    </p>
+
+    <div class="card">
+        <h2>Run Transaction Simulation</h2>
+
+        <form method="POST" action="/">
+            <label for="isolation">Select Isolation Level</label>
+
+            <select name="isolation" id="isolation">
+                <option value="SERIALIZABLE"
+                    {% if selected_mode == "SERIALIZABLE" %}selected{% endif %}>
+                    SERIALIZABLE
+                </option>
+
+                <option value="SNAPSHOT"
+                    {% if selected_mode == "SNAPSHOT" %}selected{% endif %}>
+                    SNAPSHOT
+                </option>
+
+                <option value="READ_COMMITTED"
+                    {% if selected_mode == "READ_COMMITTED" %}selected{% endif %}>
+                    READ COMMITTED
+                </option>
+            </select>
+
+            <button type="submit">Run Simulation</button>
+        </form>
+    </div>
+
+    {% if results %}
+
+    <div class="card">
+        <h2>Performance Overview</h2>
+
+        {% set ns = namespace(aborts=0, commits=0) %}
+
+        {% for log in results.logs %}
+            {% if log[1].startswith("ABORTED") %}
+                {% set ns.aborts = ns.aborts + 1 %}
+            {% else %}
+                {% set ns.commits = ns.commits + 1 %}
+            {% endif %}
+        {% endfor %}
+
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Total Transactions</h3>
+                <p>{{ results.logs|length }}</p>
+            </div>
+
+            <div class="stat-box">
+                <h3>Committed</h3>
+                <p>{{ ns.commits }}</p>
+            </div>
+
+            <div class="stat-box">
+                <h3>Aborted</h3>
+                <p>{{ ns.aborts }}</p>
+            </div>
+
+            <div class="stat-box">
+                <h3>Final Balance Total</h3>
+                <p>{{ results.total }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Database Overview</h2>
+
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Before Simulation</h3>
+                <p>{{ results.before }}</p>
+            </div>
+
+            <div class="stat-box">
+                <h3>After Simulation</h3>
+                <p>{{ results.after }}</p>
+            </div>
+
+            <div class="stat-box">
+                <h3>Isolation Level</h3>
+                <p style="font-size: 18px;">{{ selected_mode }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Transaction Results</h2>
+
+        {% if results.logs %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Transaction</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for tx in results.logs %}
+                <tr>
+                    <td>{{ tx[0] }}</td>
+
+                    <td>
+                        {% if tx[1].startswith("ABORTED") %}
+                            <span class="aborted">{{ tx[1] }}</span>
+                        {% else %}
+                            <span class="committed">{{ tx[1] }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <p class="empty">No transaction results available.</p>
+        {% endif %}
+    </div>
+
+    {% endif %}
+
+    <div class="footer">
+        Transaction Engine | Database Isolation Simulation
+    </div>
+
+</div>
+</body>
+</html>
